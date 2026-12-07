@@ -1,6 +1,6 @@
 /**************************************************************************/
 /*!
-    @file     ams_as5048b.cpp
+    @file     AS5048B.cpp
     @author   SOSAndroid (E. Ha.)
     @license  BSD (see license.txt)
 
@@ -18,7 +18,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <Wire.h>
-#include "ams_as5048b.h"
+#include "AS5048B.h"
 
 /*========================================================================*/
 /*                            CONSTRUCTORS                                */

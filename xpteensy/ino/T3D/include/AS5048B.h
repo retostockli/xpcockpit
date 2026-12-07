@@ -1,6 +1,6 @@
 /**************************************************************************/
 /*!
-    @file     ams_as5048b.h
+    @file     AS5048B.h
     @author   SOSAndroid.fr (E. Ha.)
 
     @section  HISTORY
