@@ -1,0 +1,7 @@
+{
+  "name": "AS5048B",
+  "version": "1.0.0",
+  "description": "Arduino I2C driver for the AMS AS5048B magnetic angle sensor",
+  "frameworks": "arduino",
+  "platforms": "teensy"
+}

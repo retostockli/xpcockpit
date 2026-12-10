@@ -1,0 +1,7 @@
+{
+  "name": "MT6835",
+  "version": "1.0.0",
+  "description": "Standalone SPI driver for the MagnTek MT6835 21-bit angle sensor",
+  "frameworks": "arduino",
+  "platforms": "teensy"
+}

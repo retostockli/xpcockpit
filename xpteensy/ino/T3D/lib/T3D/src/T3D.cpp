@@ -1,9 +1,13 @@
 #include "T3D.h"
 
 bool motorEnabled = false;
-bool torqueActive = false;
 bool faultLatched = false;
-uint32_t torqueStart = 0;
+
+namespace {
+constexpr uint32_t TORQUE_WRITE_FAULT_COOLDOWN_MS = 1000;
+bool torqueWriteFaultRecoveryPending = false;
+uint32_t torqueWriteFaultTime = 0;
+}
 
 uint16_t modbusCRC(const uint8_t* data, size_t len) {
     uint16_t crc = 0xFFFF;
@@ -144,13 +148,13 @@ bool writeParameter(uint16_t address, int16_t value) {
 
     size_t count = Serial1.readBytes(response, 8);
 
-    Serial.print("Schreibantwort: ");
+    //Serial.print("Write Response: ");
 
-    for (size_t i = 0; i < count; i++) {
-        Serial.printf("%02X ", response[i]);
-    }
+    //for (size_t i = 0; i < count; i++) {
+    //    Serial.printf("%02X ", response[i]);
+    //}
 
-    Serial.println();
+    //Serial.println();
 
     //delay(10);
 
@@ -222,14 +226,14 @@ void printParameter(uint16_t address) {
         Serial.printf("P-%03u = %d\n", 
                       address, value);
     } else {
-        Serial.printf("P-%03u = Lesefehler\n", 
+        Serial.printf("P-%03u = Read Error\n", 
                       address);
     }
 
     delay(10);
 }
 
-// Parameter schreiben und kontrollieren
+// Write and Check if written
 bool writeChecked(uint16_t address, int16_t value) {
 
     if (!writeParameter(address, value)) {
@@ -247,19 +251,36 @@ bool writeChecked(uint16_t address, int16_t value) {
     return actual == value;
 }
 
+void serviceTorqueWriteFaultRecovery() {
+    if (!torqueWriteFaultRecoveryPending ||
+        millis() - torqueWriteFaultTime < TORQUE_WRITE_FAULT_COOLDOWN_MS) {
+        return;
+    }
+
+    torqueWriteFaultRecoveryPending = false;
+    if (motorEnabled) {
+        Serial.println(
+            "Torque-write fault remains latched; motor shutdown is unconfirmed."
+        );
+        return;
+    }
+
+    faultLatched = false;
+    Serial.println(
+        "Torque-write fault cleared; toggle motor enable to restart."
+    );
+}
+
 
 // Motor deaktivieren
 bool disableMotor() {
 
-    // Beide Befehle versuchen, auch wenn
-    // einer davon fehlschlaegt.
+    // Try both commands even if one fails
     bool disabled = writeChecked(98, 0);
 
     delay(10);
 
     bool zero = writeChecked(145, 0);
-
-    torqueActive = false;
 
     if (disabled && zero) {
 
@@ -268,6 +289,7 @@ bool disableMotor() {
         return true;
     }
 
+    torqueWriteFaultRecoveryPending = false;
     faultLatched = true;
 
     Serial.println("WARNUNG: Abschaltung nicht bestaetigt!");
@@ -276,7 +298,7 @@ bool disableMotor() {
     return false;
 }
 
-// Motor freigeben
+// Enable Motor
 void enableMotor() {
 
     if (faultLatched || motorEnabled) {
@@ -292,16 +314,13 @@ void enableMotor() {
     if (!writeChecked(98, 1)) {
 
         Serial.println("Freigabefehler!");
+        torqueWriteFaultRecoveryPending = false;
         faultLatched = true;
         disableMotor();
         return;
     }
 
     motorEnabled = true;
-
-    // Auch die Freigabe ohne Drehmoment zeitlich begrenzen
-    torqueStart = millis();
-    torqueActive = true;
 
     Serial.println("Motorfreigabe geschrieben.");
 }
@@ -316,7 +335,7 @@ bool checkConfiguration() {
         {65,  10},
         {66, -10},
         {77,   0},
-        {78,  30},
+        {78, 100},
         {79, 100},
         {98,   0},
         {145,  0},
@@ -329,12 +348,21 @@ bool checkConfiguration() {
 
         int16_t actual;
 
-        if (!readParameter(entry[0], &actual) ||
-            actual != entry[1]) {
-
+        if (!readParameter(entry[0], &actual)) {
             Serial.printf(
-                "Konfigurationsfehler P-%03d\n",
+                "Konfigurationslesefehler P-%03d\n",
                 entry[0]
+            );
+
+            return false;
+        }
+
+        if (actual != entry[1]) {
+            Serial.printf(
+                "Konfigurationsfehler P-%03d: erwartet %d, gelesen %d\n",
+                entry[0],
+                entry[1],
+                actual
             );
 
             return false;
@@ -361,23 +389,17 @@ void setTorquePercent(int percent) {
         return;
     }
 
-    if (!writeChecked(145, percent)) {
+    if (!writeParameter(145, percent)) {
 
         Serial.println("Drehmoment-Schreibfehler!");
         faultLatched = true;
-        disableMotor();
+        torqueWriteFaultRecoveryPending = false;
+        if (disableMotor()) {
+            torqueWriteFaultTime = millis();
+            torqueWriteFaultRecoveryPending = true;
+        }
         return;
     }
-
-    torqueStart = millis();
-    torqueActive = true;
-
-    float torqueNm = RATED_TORQUE * percent / 100.0f;
-
-    Serial.printf(
-        "Sollmoment: %d %% = %.4f Nm\n",
-        percent,
-        torqueNm
-    );
+    
 }
 

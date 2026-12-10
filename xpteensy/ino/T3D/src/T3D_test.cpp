@@ -152,7 +152,7 @@ int torqueCommandSign = 1;
 
 void startBenchmark() {
 
-    if (motorEnabled || torqueActive) {
+    if (motorEnabled) {
         Serial.println("Benchmark abgebrochen: Motor ist aktiv.");
         return;
     }
@@ -262,10 +262,5 @@ void T3D_test_init() {
 void T3D_test_main() {
     while (Serial.available()) {
         handleSerialByte(uint8_t(Serial.read()));
-    }
-
-    if (torqueActive && millis() - torqueStart >= TEST_DURATION) {
-        Serial.println("Bewegungszeit abgelaufen; Motor wird deaktiviert.");
-        disableMotor();
     }
 }

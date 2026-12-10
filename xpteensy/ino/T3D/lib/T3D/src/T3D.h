@@ -10,9 +10,7 @@
 #define RAD_PER_COUNT 2.0 * PI / ENCODER_CPR
 
 extern bool motorEnabled; // Declaration only; define and initialize in one source file.
-extern bool torqueActive;
 extern bool faultLatched;
-extern uint32_t torqueStart;
 
 uint16_t modbusCRC(const uint8_t *data, size_t len);
 double getSingleTurnAngle(uint32_t counts);
@@ -25,5 +23,6 @@ void printParameter(uint16_t address);
 bool writeChecked(uint16_t address, int16_t value);
 bool disableMotor();
 void enableMotor();
+void serviceTorqueWriteFaultRecovery();
 bool checkConfiguration();
 void setTorquePercent(int percent);

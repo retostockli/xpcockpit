@@ -1,0 +1,7 @@
+{
+  "name": "T3D",
+  "version": "1.0.0",
+  "description": "Modbus RTU interface for the T3D servo drive",
+  "frameworks": "arduino",
+  "platforms": "teensy"
+}
